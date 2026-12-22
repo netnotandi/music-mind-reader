@@ -61,9 +61,12 @@ export function CategoryPicker({ categories, selectedCategoryIds, onToggle, onRa
   function renderPageGrid(pageIndex: number) {
     const items = categories.slice(pageIndex * PAGE_SIZE, pageIndex * PAGE_SIZE + PAGE_SIZE)
     return (
-      // pt-2: room for the corner badges (NEW / checkmark) on the top row,
-      // which SwipeCarousel's overflow-hidden would otherwise clip.
-      <div className="grid grid-cols-2 gap-3 pt-2">
+      // pt-2 / px-2: keep the corner badges (NEW top-left, checkmark
+      // top-right) inside their own page. Otherwise SwipeCarousel clips them
+      // on the top row, and the adjacent pages it renders for peeking poke
+      // their badges into the visible edge. The wrapper's -mx-2 below cancels
+      // the px-2 so the grid still lines up with the header.
+      <div className="grid grid-cols-2 gap-3 px-2 pt-2">
         {items.map((c, i) => {
           // Global index (not the page-relative one) so a category's accent
           // color stays the same regardless of which page it's shown on.
@@ -145,19 +148,21 @@ export function CategoryPicker({ categories, selectedCategoryIds, onToggle, onRa
           🎲 Random
         </button>
       </div>
-      {totalPages > 1 ? (
-        <SwipeCarousel
-          canGoPrev={page > 0}
-          canGoNext={page < totalPages - 1}
-          onCommitPrev={() => goToPage(page - 1)}
-          onCommitNext={() => goToPage(page + 1)}
-          renderPrev={() => (page > 0 ? renderPageGrid(page - 1) : null)}
-          renderCurrent={() => renderPageGrid(page)}
-          renderNext={() => (page < totalPages - 1 ? renderPageGrid(page + 1) : null)}
-        />
-      ) : (
-        renderPageGrid(page)
-      )}
+      <div className="-mx-2">
+        {totalPages > 1 ? (
+          <SwipeCarousel
+            canGoPrev={page > 0}
+            canGoNext={page < totalPages - 1}
+            onCommitPrev={() => goToPage(page - 1)}
+            onCommitNext={() => goToPage(page + 1)}
+            renderPrev={() => (page > 0 ? renderPageGrid(page - 1) : null)}
+            renderCurrent={() => renderPageGrid(page)}
+            renderNext={() => (page < totalPages - 1 ? renderPageGrid(page + 1) : null)}
+          />
+        ) : (
+          renderPageGrid(page)
+        )}
+      </div>
 
       {totalPages > 1 && (
         <div className="mt-4 flex items-center justify-center gap-4">
