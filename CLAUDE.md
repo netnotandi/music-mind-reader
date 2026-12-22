@@ -38,6 +38,10 @@ Raunverulegi listinn (ensku, flatur — ekki grúppaður í UI-inu) er í `src/s
 
 **Enn ein fækkun (eftir ábendingu notanda):** „A Song That's Better Than the Movie It's From" (`better-than-the-movie`) tekinn út — 40 flokkar núna, sem fer nákvæmlega upp í 4 heilar síður af 10 í `CategoryPicker` (`PAGE_SIZE = 10`) í stað þess að skilja eftir hálf-tóma 5. síðu með einum flokki.
 
+**Sex nýir flokkar (eftir ábendingu notanda, 2026-12-22):** „A Total Banger" (`total-banger`), „A Song From a Video Game" (`video-game-song`), „A Heavy Metal Anthem" (`heavy-metal`), „A Forgotten Hit" (`forgotten-hit`), „The Ultimate Love Song" (`love-song`), „Before We Hit the Town" (`before-hitting-town` — „upphitun fyrir bæinn", þ.e. lag í fyrirpartýinu áður en hópurinn fer niður í miðbæ). 46 flokkar núna, 5. síðan í `CategoryPicker` er með 6.
+
+**„NEW" merki á nýjum flokkum:** `Category` fékk valfrjálsan `addedAt` (ISO dagsetning). `CategoryPicker` sýnir bleikt „NEW" merki efst til vinstri á flokki (á móti hakinu efst til hægri) í `NEW_CATEGORY_DAYS` (90 daga, ~3 mánuði) frá þeirri dagsetningu — hverfur svo sjálfkrafa, engin handavinna. Gömlu 40 flokkarnir hafa ekkert `addedAt` og fá aldrei merkið. **Muna að setja `addedAt` á hvern nýjan flokk.** Grindin fékk `pt-2` svo horn-merkin á efstu röðinni klippist ekki af `overflow-hidden` í `SwipeCarousel`. Röðun (Most popular / Newest / A–Z) var rædd en frestað — „Most popular" myndi krefjast teljara í Firebase (`categoryStats/{id}`, hækkaður í `startSubmitting`) og breytingar á Firebase-reglum.
+
 ## Stigagjöf (samræmt)
 - Rétt ágiskun á eiganda lags: **+3 stig**
 - Eigandi fær MEÐALTAL (ekki summu) einkunna frá öðrum, á skalanum 0–5

@@ -52,6 +52,14 @@ export const CATEGORIES: Category[] = [
   { id: 'love-in-unknown-language', name: "A Song I Love in a Language I Don't Speak" },
   { id: 'great-cover-song', name: 'A Great Cover Song' },
   { id: 'who-am-i', name: 'Who Am I' },
+  // Give every newly added category an addedAt date - CategoryPicker shows a
+  // "NEW" badge on it for NEW_CATEGORY_DAYS after that.
+  { id: 'total-banger', name: 'A Total Banger', addedAt: '2026-12-22' },
+  { id: 'video-game-song', name: 'A Song From a Video Game', addedAt: '2026-12-22' },
+  { id: 'heavy-metal', name: 'A Heavy Metal Anthem', addedAt: '2026-12-22' },
+  { id: 'forgotten-hit', name: 'A Forgotten Hit', addedAt: '2026-12-22' },
+  { id: 'love-song', name: 'The Ultimate Love Song', addedAt: '2026-12-22' },
+  { id: 'before-hitting-town', name: 'Before We Hit the Town', addedAt: '2026-12-22' },
 ]
 
 // Notað til að fylla sjálfkrafa út lög fyrir gervi-leikmenn sem "hafa ekki skilað" ennþá.

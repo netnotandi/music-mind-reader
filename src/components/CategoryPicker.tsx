@@ -22,6 +22,16 @@ interface CategoryPickerProps {
 // categories fit per page than the old cramped-into-the-Lobby days.
 const PAGE_SIZE = 10
 
+// How long a category counts as "new" after its addedAt date (~3 months).
+const NEW_CATEGORY_DAYS = 90
+
+function isNewCategory(c: Category): boolean {
+  if (!c.addedAt) return false
+  const added = new Date(`${c.addedAt}T00:00:00`).getTime()
+  if (Number.isNaN(added)) return false
+  return Date.now() - added < NEW_CATEGORY_DAYS * 24 * 60 * 60 * 1000
+}
+
 export function CategoryPicker({ categories, selectedCategoryIds, onToggle, onRandomPick }: CategoryPickerProps) {
   const isTouchDevice = useIsTouchDevice()
   // Local to this component instance - paged browsing is a pure UI concern,
@@ -51,7 +61,9 @@ export function CategoryPicker({ categories, selectedCategoryIds, onToggle, onRa
   function renderPageGrid(pageIndex: number) {
     const items = categories.slice(pageIndex * PAGE_SIZE, pageIndex * PAGE_SIZE + PAGE_SIZE)
     return (
-      <div className="grid grid-cols-2 gap-3">
+      // pt-2: room for the corner badges (NEW / checkmark) on the top row,
+      // which SwipeCarousel's overflow-hidden would otherwise clip.
+      <div className="grid grid-cols-2 gap-3 pt-2">
         {items.map((c, i) => {
           // Global index (not the page-relative one) so a category's accent
           // color stays the same regardless of which page it's shown on.
@@ -86,6 +98,12 @@ export function CategoryPicker({ categories, selectedCategoryIds, onToggle, onRa
                   >
                     <path d="M5 13l4 4L19 7" />
                   </svg>
+                </span>
+              )}
+              {/* Top-left, opposite the selected checkmark (top-right). */}
+              {isNewCategory(c) && (
+                <span className="absolute -left-1.5 -top-2 rounded-full bg-pink px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wide text-text-on-accent">
+                  New
                 </span>
               )}
               {c.name}

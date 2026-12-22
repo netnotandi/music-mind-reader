@@ -1,6 +1,9 @@
 export interface Category {
   id: string
   name: string
+  // ISO date (YYYY-MM-DD) the category was added. Optional - the original
+  // list predates this field. Drives the "NEW" badge in CategoryPicker.
+  addedAt?: string
 }
 
 export interface Player {
