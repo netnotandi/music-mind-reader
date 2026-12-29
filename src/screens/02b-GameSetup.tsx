@@ -10,7 +10,7 @@ import {
 import { useThemeStore } from '../state/themeStore'
 
 const ROUND_MODES: { mode: RoundMode; label: string }[] = [
-  { mode: 'auto', label: 'Short' },
+  { mode: 'auto', label: 'When Ready' },
   { mode: 'timer', label: 'Timer' },
   { mode: 'full', label: 'Full Song' },
 ]

@@ -286,7 +286,7 @@ export function GuessAndRate() {
     shortModeCapSeconds,
   ])
 
-  // Short mode ("auto"): skips the timer/full-song wait entirely and moves
+  // "When Ready" mode ("auto"): skips the timer/full-song wait entirely and moves
   // on the instant everyone required has answered - re-checked every time a
   // guess syncs in from any player, live. Natural song-end (onEnded) and the
   // host's manual "Skip song" stay available underneath as fallbacks (e.g. a
