@@ -1029,8 +1029,8 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     setRemotePlayEnabled: (enabled) => {
-      const { roomCode } = get()
-      if (!roomCode) return
+      const { roomCode, localPlayerId, hostId } = get()
+      if (!roomCode || localPlayerId !== hostId) return
       dbUpdate(ref(db, `games/${roomCode}`), { remotePlayEnabled: enabled })
     },
 
