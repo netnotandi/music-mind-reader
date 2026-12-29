@@ -13,7 +13,7 @@ import { SubmitSong } from './screens/03-SubmitSong'
 import { GuessAndRate } from './screens/05-GuessAndRate'
 import { Results } from './screens/06-Results'
 import { useFriendsStore } from './state/friendsStore'
-import { useGameStore } from './state/gameStore'
+import { isSessionStale, touchSession, useGameStore } from './state/gameStore'
 import { useUserStore } from './state/userStore'
 
 const ROUTE_FOR_PHASE = {
@@ -71,6 +71,40 @@ function useKickedWatcher() {
     handleRemovedFromRoom()
     navigate('/')
   }, [roomCode, localPlayerId, players, handleRemovedFromRoom, navigate])
+}
+
+// Keeps the stored session's lastActiveAt fresh while the app is open and
+// visible in a room, so resumeSession can tell "closed the tab an hour ago"
+// from "closed it days ago" (see SESSION_IDLE_TIMEOUT_MS). Also covers a tab
+// that was never closed, just left in the background: coming back to it
+// after the timeout leaves the room and goes Home, same as a fresh load would.
+const TOUCH_SESSION_INTERVAL_MS = 60_000
+
+function useIdleSessionTimeout() {
+  const navigate = useNavigate()
+  const roomCode = useGameStore((s) => s.roomCode)
+  const leaveGame = useGameStore((s) => s.leaveGame)
+
+  useEffect(() => {
+    if (!roomCode) return
+    touchSession()
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') touchSession()
+    }, TOUCH_SESSION_INTERVAL_MS)
+    function onVisibilityChange() {
+      if (document.visibilityState === 'visible' && isSessionStale()) {
+        leaveGame()
+        navigate('/')
+        return
+      }
+      touchSession()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [roomCode, leaveGame, navigate])
 }
 
 // Always mounted (regardless of which screen is showing), since the player
@@ -179,6 +213,7 @@ function AppRoutes() {
   usePhaseNavigation()
   useFinalizeRoundWatcher()
   useKickedWatcher()
+  useIdleSessionTimeout()
   useBackgroundMusic()
 
   return (

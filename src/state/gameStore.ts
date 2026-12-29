@@ -13,9 +13,11 @@ import { trackEvent } from '../analytics'
 import { db } from '../firebase'
 import { computeCascade } from '../logic/ratingCascade'
 import {
+  averageRating,
   computeCumulativeTitles,
   computeFinalScores,
   computeOverallWinners,
+  correctGuessers,
   correctGuessesByTargetThisRound,
   countCorrectGuesses,
   countGuessAttempts,
@@ -25,7 +27,7 @@ import {
   ratingsGivenByTargetThisRound,
   ratingsGivenStats,
 } from '../logic/scoring'
-import type { Category, ChatMessage, Guess, Player, Rating, Song } from '../types'
+import type { Category, ChatMessage, GameSongRecord, Guess, Player, Rating, Song } from '../types'
 import { CATEGORIES } from './mockData'
 import type { CareerStats } from './userStore'
 import { useUserStore } from './userStore'
@@ -132,6 +134,8 @@ interface GameState {
   // fallback. Cleared (null) once finalizeRoundIfReady resets for the next
   // round.
   roundScoresApplied: boolean
+  // Songs from this game's already-scored rounds - see GameSongRecord.
+  gameSongHistory: GameSongRecord[]
 
   createGame: (hostName: string) => Promise<string>
   joinGame: (roomCode: string, playerName: string) => Promise<JoinResult>
@@ -235,7 +239,22 @@ interface GameState {
   devSubmitRatingAs: (playerId: string, songId: string, value: number) => void
 }
 
-function loadSession(): { roomCode: string; playerId: string } | null {
+// A session this device hasn't actively used for this long counts as
+// abandoned: instead of dropping the player back into the same (long dead)
+// room days later, they leave it and land on the front page. Long enough to
+// survive closing the tab mid game night and coming back, short enough that
+// "next weekend" starts fresh.
+export const SESSION_IDLE_TIMEOUT_MS = 6 * 60 * 60 * 1000
+
+interface StoredSession {
+  roomCode: string
+  playerId: string
+  // Last time this device had the app open and visible while in the room.
+  // Missing on sessions saved before this field existed - treated as fresh.
+  lastActiveAt?: number
+}
+
+function loadSession(): StoredSession | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY)
     return raw ? JSON.parse(raw) : null
@@ -244,12 +263,66 @@ function loadSession(): { roomCode: string; playerId: string } | null {
   }
 }
 
-function saveSession(roomCode: string, playerId: string) {
+function writeSession(session: StoredSession) {
   try {
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ roomCode, playerId }))
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session))
   } catch {
     // localStorage unavailable (private browsing etc.) - session just won't persist.
   }
+}
+
+function saveSession(roomCode: string, playerId: string) {
+  writeSession({ roomCode, playerId, lastActiveAt: Date.now() })
+}
+
+// Marks the stored session as active right now. Called by App.tsx's
+// useIdleSessionTimeout while the app is open and visible in a room.
+export function touchSession() {
+  const session = loadSession()
+  if (session) writeSession({ ...session, lastActiveAt: Date.now() })
+}
+
+export function isSessionStale(): boolean {
+  const lastActiveAt = loadSession()?.lastActiveAt
+  return lastActiveAt !== undefined && Date.now() - lastActiveAt > SESSION_IDLE_TIMEOUT_MS
+}
+
+// The room writes for one player leaving - shared by leaveGame and the
+// stale-session path in resumeSession. See leaveGame's comment for why the
+// row is only actually removed in the very first Lobby.
+function buildLeaveUpdates(
+  room: { phase: Phase; roundsCompleted: number; hostId: string | null; players: Player[] },
+  localPlayerId: string,
+  removeFromRoom: boolean,
+): Record<string, unknown> {
+  const updates: Record<string, unknown> = {}
+  if (removeFromRoom && room.phase === 'lobby' && room.roundsCompleted === 0) {
+    updates[`players/${localPlayerId}`] = null
+  } else {
+    // Don't let their absence permanently block either "everyone
+    // must acknowledge" gate: returning from Results to the Lobby
+    // (finalizeRoundIfReady waits on lobbyReady from every current
+    // player), and confirming final answers at the end of a round
+    // (the "See Results" button waits on finalConfirmations the same
+    // way) - someone who has left is never going to click either
+    // button. Both get wiped clean at the start of the next round
+    // regardless, and reconnecting mid-round to actually submit an
+    // answer clears finalConfirmations again automatically (see
+    // submitGuess/submitRating), so this can't paper over a real
+    // answer with a stale "confirmed".
+    updates[`lobbyReady/${localPlayerId}`] = true
+    updates[`finalConfirmations/${localPlayerId}`] = true
+  }
+  // Handing off hostId happens in the same multi-path update as the
+  // rest, either way, so the room is never briefly hostless for other
+  // clients' listeners. The successor is whoever else has been in
+  // the room longest (players is joinedAt-ascending) - a simple,
+  // deterministic "next in line" rather than picking at random.
+  if (localPlayerId === room.hostId) {
+    const successor = room.players.find((p) => p.id !== localPlayerId)
+    updates.hostId = successor?.id ?? null
+  }
+  return updates
 }
 
 function clearSession() {
@@ -305,6 +378,18 @@ interface RoomRecord {
   roundsCompleted?: number
   lobbyReady?: Record<string, true>
   roundScoresApplied?: boolean
+  gameSongHistory?: Record<
+    string,
+    {
+      playerId: string
+      title: string
+      artist: string
+      youtubeTitle?: string
+      avgRating: number
+      ratingCount: number
+      correctGuesserIds?: Record<string, true>
+    }
+  >
   players?: Record<
     string,
     {
@@ -400,6 +485,16 @@ function parseRoom(data: RoomRecord) {
     roundsCompleted: data.roundsCompleted ?? 0,
     lobbyReadyPlayerIds: Object.keys(data.lobbyReady ?? {}),
     roundScoresApplied: data.roundScoresApplied ?? false,
+    gameSongHistory: Object.entries(data.gameSongHistory ?? {}).map(([id, r]) => ({
+      id,
+      playerId: r.playerId,
+      title: r.title ?? '',
+      artist: r.artist ?? '',
+      youtubeTitle: r.youtubeTitle,
+      avgRating: r.avgRating ?? 0,
+      ratingCount: r.ratingCount ?? 0,
+      correctGuesserIds: Object.keys(r.correctGuesserIds ?? {}),
+    })),
   }
 }
 
@@ -423,17 +518,38 @@ export const useGameStore = create<GameState>((set, get) => {
   async function applyRoundScoresIfNeeded() {
     const { roomCode } = get()
     if (!roomCode) return
-    let wonClaim = false
-    await runTransaction(ref(db, `games/${roomCode}/roundScoresApplied`), (current) => {
-      if (current) return current
-      wonClaim = true
-      return true
-    })
-    if (!wonClaim) return
-    const { players, guesses, ratings } = get()
+    // The update function can run more than once (first against the local
+    // cache, which may still say null, then again with the server value), so
+    // a flag set inside it can't be trusted - every device used to "win" on
+    // that first optimistic run and apply the round 3x. Returning undefined
+    // aborts the transaction, so committed is only true for the real winner.
+    const claim = await runTransaction(ref(db, `games/${roomCode}/roundScoresApplied`), (current) =>
+      current ? undefined : true,
+    )
+    if (!claim.committed) return
+    const { players, guesses, ratings, roundsCompleted } = get()
     const round = { songs: getCurrentRoundSongs(get()), guesses, ratings }
     const roundScores = computeFinalScores(round)
     const updates: Record<string, unknown> = {}
+    // Snapshot of this round's songs for the end-of-game award cards (which
+    // song earned Musical Criminal, who guessed whose song, ...) - the raw
+    // data is wiped when the next round starts. Keyed by round too, since a
+    // song id (player + category) repeats if a category is played twice.
+    for (const song of round.songs) {
+      const guessers = correctGuessers(song, guesses)
+      updates[`gameSongHistory/${roundsCompleted}__${song.id}`] = {
+        playerId: song.playerId,
+        title: song.title ?? '',
+        artist: song.artist ?? '',
+        // Firebase rejects undefined values, so only include it when set.
+        ...(song.youtubeTitle ? { youtubeTitle: song.youtubeTitle } : {}),
+        avgRating: averageRating(song.id, ratings),
+        ratingCount: ratings.filter((r) => r.songId === song.id).length,
+        ...(guessers.length > 0
+          ? { correctGuesserIds: Object.fromEntries(guessers.map((id) => [id, true])) }
+          : {}),
+      }
+    }
     for (const player of players) {
       const roundScore = roundScores[player.id] ?? 0
       if (roundScore !== 0) {
@@ -516,13 +632,12 @@ export const useGameStore = create<GameState>((set, get) => {
     // ephemeral one - guards React StrictMode's dev-mode double-invoke and
     // any accidental repeat call for the same round.
     const claimKey = `${roomCode}_${roundsCompleted}`
-    let wonClaim = false
-    await runTransaction(ref(db, `users/${uid}/careerStats/_appliedRounds/${claimKey}`), (current) => {
-      if (current) return current
-      wonClaim = true
-      return true
-    })
-    if (!wonClaim) return
+    // Same as applyRoundScoresIfNeeded: trust committed, not a flag set
+    // inside the (possibly re-run) update function.
+    const claim = await runTransaction(ref(db, `users/${uid}/careerStats/_appliedRounds/${claimKey}`), (current) =>
+      current ? undefined : true,
+    )
+    if (!claim.committed) return
 
     // Round data is still untouched here - the reset only happens later, in
     // finalizeRoundIfReady, once every player has called returnToLobby.
@@ -612,6 +727,7 @@ export const useGameStore = create<GameState>((set, get) => {
     roundsCompleted: 0,
     lobbyReadyPlayerIds: [],
     roundScoresApplied: false,
+    gameSongHistory: [],
 
     createGame: async (hostName) => {
       const playerId = crypto.randomUUID()
@@ -721,6 +837,19 @@ export const useGameStore = create<GameState>((set, get) => {
         clearSession()
         return false
       }
+      // Abandoned for too long (e.g. tab closed in the Lobby, reopened days
+      // later): leave the room properly - same writes as the Leave button,
+      // so a host hands off and a first-Lobby seat is freed - and start on
+      // the front page instead of reappearing in a dead room.
+      if (isSessionStale()) {
+        const room = parseRoom(snap.val() as RoomRecord)
+        if (room.players.some((p) => p.id === session.playerId)) {
+          const updates = buildLeaveUpdates(room, session.playerId, true)
+          await dbUpdate(ref(db, `games/${session.roomCode}`), updates).catch(() => {})
+        }
+        clearSession()
+        return false
+      }
       attachListener(session.roomCode, session.playerId)
       return true
     },
@@ -742,33 +871,7 @@ export const useGameStore = create<GameState>((set, get) => {
     leaveGame: (removeFromRoom = true) => {
       const { roomCode, localPlayerId, hostId, players, phase, roundsCompleted } = get()
       if (roomCode && localPlayerId) {
-        const updates: Record<string, unknown> = {}
-        if (removeFromRoom && phase === 'lobby' && roundsCompleted === 0) {
-          updates[`players/${localPlayerId}`] = null
-        } else {
-          // Don't let their absence permanently block either "everyone
-          // must acknowledge" gate: returning from Results to the Lobby
-          // (finalizeRoundIfReady waits on lobbyReady from every current
-          // player), and confirming final answers at the end of a round
-          // (the "See Results" button waits on finalConfirmations the same
-          // way) - someone who has left is never going to click either
-          // button. Both get wiped clean at the start of the next round
-          // regardless, and reconnecting mid-round to actually submit an
-          // answer clears finalConfirmations again automatically (see
-          // submitGuess/submitRating), so this can't paper over a real
-          // answer with a stale "confirmed".
-          updates[`lobbyReady/${localPlayerId}`] = true
-          updates[`finalConfirmations/${localPlayerId}`] = true
-        }
-        // Handing off hostId happens in the same multi-path update as the
-        // rest, either way, so the room is never briefly hostless for other
-        // clients' listeners. The successor is whoever else has been in
-        // the room longest (players is joinedAt-ascending) - a simple,
-        // deterministic "next in line" rather than picking at random.
-        if (localPlayerId === hostId) {
-          const successor = players.find((p) => p.id !== localPlayerId)
-          updates.hostId = successor?.id ?? null
-        }
+        const updates = buildLeaveUpdates({ phase, roundsCompleted, hostId, players }, localPlayerId, removeFromRoom)
         dbUpdate(ref(db, `games/${roomCode}`), updates).catch(() => {})
       }
       detachListener?.()
@@ -797,6 +900,7 @@ export const useGameStore = create<GameState>((set, get) => {
         roundsCompleted: 0,
         lobbyReadyPlayerIds: [],
         roundScoresApplied: false,
+        gameSongHistory: [],
       })
     },
 
@@ -827,6 +931,7 @@ export const useGameStore = create<GameState>((set, get) => {
         roundsCompleted: 0,
         lobbyReadyPlayerIds: [],
         roundScoresApplied: false,
+        gameSongHistory: [],
       })
     },
 
@@ -880,6 +985,7 @@ export const useGameStore = create<GameState>((set, get) => {
         finalConfirmations: null,
         lobbyReady: null,
         roundScoresApplied: null,
+        gameSongHistory: null,
         roundsCompleted: 0,
         // roundMode/shortModeCapSeconds/totalRounds are left as-is - same
         // "persists as the group's preference" treatment as between

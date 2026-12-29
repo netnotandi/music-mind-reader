@@ -43,6 +43,22 @@ export interface Song {
   youtubeTitle?: string
 }
 
+// One song from an already-scored round of the current game. Raw songs/
+// guesses/ratings are wiped at the start of every round, so this is what's
+// left for the end-of-game award cards to say WHICH songs earned a title
+// (e.g. Musical Criminal: "for this song, avg 2.3"). Written once per round
+// by applyRoundScoresIfNeeded, wiped by startNewGame.
+export interface GameSongRecord {
+  id: string // `${roundIndex}__${songId}` - song ids repeat across rounds
+  playerId: string
+  title: string
+  artist: string
+  youtubeTitle?: string
+  avgRating: number
+  ratingCount: number
+  correctGuesserIds: string[]
+}
+
 export interface Guess {
   songId: string
   guesserId: string

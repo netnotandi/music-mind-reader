@@ -9,13 +9,20 @@ import { SwipeCarousel } from './SwipeCarousel'
 interface CategoryPickerProps {
   categories: Category[]
   selectedCategoryIds: string[]
-  onToggle: (categoryId: string) => void
+  onToggle?: (categoryId: string) => void
   // Called by the "Random" button with the category id it landed on -
   // always a direct "select exactly this one" (02b-GameSetup.tsx wires it
   // to chooseCategories([id])), not routed through onToggle: toggling a
   // category that happens to already be selected would deselect it, which
   // isn't what a "give me something new" button should ever do.
-  onRandomPick: (categoryId: string) => void
+  onRandomPick?: (categoryId: string) => void
+  // Non-host view: everyone can browse the categories (to shout out
+  // suggestions to the host) but can't pick. No Random button, tiles aren't
+  // clickable, and the host's pick isn't shown - the group decides out loud
+  // together, so guests already know what was chosen.
+  readOnly?: boolean
+  // Shown in the read-only header ("Alex is picking...").
+  hostName?: string
 }
 
 // Game Setup is a screen of its own now with room to spare, so more
@@ -32,7 +39,14 @@ function isNewCategory(c: Category): boolean {
   return Date.now() - added < NEW_CATEGORY_DAYS * 24 * 60 * 60 * 1000
 }
 
-export function CategoryPicker({ categories, selectedCategoryIds, onToggle, onRandomPick }: CategoryPickerProps) {
+export function CategoryPicker({
+  categories,
+  selectedCategoryIds,
+  onToggle,
+  onRandomPick,
+  readOnly = false,
+  hostName,
+}: CategoryPickerProps) {
   const isTouchDevice = useIsTouchDevice()
   // Local to this component instance - paged browsing is a pure UI concern,
   // and resets naturally to page 0 each time the picker (re)mounts (e.g. the
@@ -71,21 +85,25 @@ export function CategoryPicker({ categories, selectedCategoryIds, onToggle, onRa
           // Global index (not the page-relative one) so a category's accent
           // color stays the same regardless of which page it's shown on.
           const globalIndex = pageIndex * PAGE_SIZE + i
-          const selected = selectedCategoryIds.includes(c.id)
-          const disabled = !selected && atMax
+          const selected = !readOnly && selectedCategoryIds.includes(c.id)
+          const disabled = !readOnly && !selected && atMax
           const accent = accentColorFor(globalIndex, resolvedTheme)
           return (
             <button
               key={c.id}
               type="button"
               disabled={disabled}
-              onClick={() => onToggle(c.id)}
+              aria-disabled={readOnly || undefined}
+              aria-pressed={selected}
+              onClick={readOnly ? undefined : () => onToggle?.(c.id)}
               className={`relative rounded-xl border-2 px-3 py-3 text-center text-sm font-medium leading-snug transition ${
+                readOnly ? 'cursor-default' : ''
+              } ${
                 selected
                   ? `${accent.border} ${accent.bg} ${accent.text}`
                   : disabled
                     ? `cursor-not-allowed border-disabled-border text-disabled-text ${isLight ? 'bg-disabled-bg' : ''}`
-                    : `border-border text-text-secondary hover:border-border-strong ${isLight ? 'bg-surface' : ''}`
+                    : `border-border text-text-secondary ${readOnly ? '' : 'hover:border-border-strong'} ${isLight ? 'bg-surface' : ''}`
               }`}
             >
               {selected && (
@@ -129,11 +147,17 @@ export function CategoryPicker({ categories, selectedCategoryIds, onToggle, onRa
     if (!choice) return
     const globalIndex = categories.findIndex((c) => c.id === choice.id)
     setPage(Math.floor(globalIndex / PAGE_SIZE))
-    onRandomPick(choice.id)
+    onRandomPick?.(choice.id)
   }
 
   return (
     <div>
+      {readOnly ? (
+        <p className="mb-4 text-sm text-text-secondary">
+          <span className="font-semibold text-text">{hostName ?? 'The host'}</span> is picking the
+          category. Tell them which one you want!
+        </p>
+      ) : (
       <div className="mb-4 flex items-center justify-between gap-3">
         <p className="text-sm text-text-secondary">
           {MAX_SELECTED_CATEGORIES === 1
@@ -148,6 +172,7 @@ export function CategoryPicker({ categories, selectedCategoryIds, onToggle, onRa
           🎲 Random
         </button>
       </div>
+      )}
       <div className="-mx-2">
         {totalPages > 1 ? (
           <SwipeCarousel

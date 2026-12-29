@@ -14,9 +14,10 @@ import {
   computeScoreBreakdown,
   computeTitles,
 } from '../logic/scoring'
+import { buildAwardDetails } from '../logic/awardDetails'
 import { primeWinnerFanfare } from '../logic/winnerFanfare'
 import { getCurrentRoundSongs, useGameStore } from '../state/gameStore'
-import type { Player } from '../types'
+import type { GameSongRecord, Player } from '../types'
 
 const CUMULATIVE_TITLE_META: Record<string, { icon: AwardIconKind; subtitle: string }> = {
   'Music Mind Reader': { icon: 'music-mind-reader', subtitle: 'Most correct guesses' },
@@ -31,7 +32,7 @@ const CUMULATIVE_TITLE_META: Record<string, { icon: AwardIconKind; subtitle: str
 // the single highest total score. A title nobody qualifies for (e.g. no
 // rated songs yet) is simply omitted, same as the per-round ScoreBoard
 // already does.
-function buildFinalScoretableCards(players: Player[]): FinalScoretableCard[] {
+function buildFinalScoretableCards(players: Player[], history: GameSongRecord[]): FinalScoretableCard[] {
   const nameById = new Map(players.map((p) => [p.id, p.name]))
   const playerIdsByTitle = new Map<string, string[]>()
   for (const { name, playerId } of computeCumulativeTitles(players)) {
@@ -49,6 +50,7 @@ function buildFinalScoretableCards(players: Player[]): FinalScoretableCard[] {
       title: name,
       subtitle: meta.subtitle,
       playerNames: playerIds.map((id) => nameById.get(id) ?? '?'),
+      details: buildAwardDetails(name, playerIds, history, players),
     })
   }
 
@@ -59,6 +61,7 @@ function buildFinalScoretableCards(players: Player[]): FinalScoretableCard[] {
       title: 'Game Winner',
       subtitle: 'Most points overall',
       playerNames: winnerIds.map((id) => nameById.get(id) ?? '?'),
+      details: buildAwardDetails('Game Winner', winnerIds, history, players),
     })
   }
 
@@ -67,6 +70,7 @@ function buildFinalScoretableCards(players: Player[]): FinalScoretableCard[] {
 
 export function Results() {
   const players = useGameStore((s) => s.players)
+  const gameSongHistory = useGameStore((s) => s.gameSongHistory)
   const songs = useGameStore(useShallow(getCurrentRoundSongs))
   const guesses = useGameStore((s) => s.guesses)
   const ratings = useGameStore((s) => s.ratings)
@@ -129,7 +133,7 @@ export function Results() {
     setFinalStep('winner')
   }
 
-  const finalCards = buildFinalScoretableCards(players)
+  const finalCards = buildFinalScoretableCards(players, gameSongHistory)
   const winnerCard = finalCards.find((c) => c.icon === 'overall-winner')
   const nominationCards = finalCards.filter((c) => c.icon !== 'overall-winner')
   const gameStats = computeGameStatsForViewer(players, localPlayerId ?? '')
@@ -146,6 +150,7 @@ export function Results() {
           title={winnerCard.title}
           subtitle={winnerCard.subtitle}
           playerNames={winnerCard.playerNames}
+          details={winnerCard.details}
           onContinue={() => setFinalStep('nominations')}
         />
       ) : finalStep === 'winner' || finalStep === 'nominations' ? (

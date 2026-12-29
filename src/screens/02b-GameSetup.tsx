@@ -41,6 +41,7 @@ export function GameSetup() {
   const isLight = useThemeStore((s) => s.resolvedTheme === 'light')
   const localPlayerId = useGameStore((s) => s.localPlayerId)
   const hostId = useGameStore((s) => s.hostId)
+  const players = useGameStore((s) => s.players)
   const categories = useGameStore((s) => s.categories)
   const selectedCategoryIds = useGameStore((s) => s.selectedCategoryIds)
   const roundMode = useGameStore((s) => s.roundMode)
@@ -57,7 +58,7 @@ export function GameSetup() {
   const backToLobby = useGameStore((s) => s.backToLobby)
 
   const isHost = localPlayerId !== null && localPlayerId === hostId
-  const selectedCategories = categories.filter((c) => selectedCategoryIds.includes(c.id))
+  const hostName = players.find((p) => p.id === hostId)?.name
   const activeMode = ROUND_MODES.find((m) => m.mode === roundMode) ?? ROUND_MODES[0]
   const blurb = roundLengthBlurb(roundMode, shortModeCapSeconds)
 
@@ -200,6 +201,8 @@ export function GameSetup() {
           Category for this round
         </h2>
 
+        {/* Guests see the full picker read-only, so they can browse and shout
+            out suggestions while the host picks. */}
         {isHost ? (
           <CategoryPicker
             categories={categories}
@@ -207,21 +210,13 @@ export function GameSetup() {
             onToggle={toggleCategory}
             onRandomPick={selectCategoryDirectly}
           />
-        ) : selectedCategories.length > 0 ? (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {selectedCategories.map((c) => (
-              <span
-                key={c.id}
-                className={`rounded-full px-2.5 py-1 text-xs ${
-                  isLight ? 'bg-primary/15 text-primary' : 'bg-success/20 text-success'
-                }`}
-              >
-                {c.name}
-              </span>
-            ))}
-          </div>
         ) : (
-          <p className="mt-3 text-sm text-text-secondary">The host is choosing a category…</p>
+          <CategoryPicker
+            categories={categories}
+            selectedCategoryIds={selectedCategoryIds}
+            readOnly
+            hostName={hostName}
+          />
         )}
       </section>
 
@@ -246,7 +241,7 @@ export function GameSetup() {
           </>
         ) : (
           <div className="rounded-xl border border-border bg-surface-muted px-4 py-4 text-center text-text-secondary">
-            The host is setting up the round…
+            {hostName ?? 'The host'} is setting up the round…
           </div>
         )}
       </div>

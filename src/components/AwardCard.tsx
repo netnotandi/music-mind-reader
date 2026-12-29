@@ -7,6 +7,8 @@
 // say all of that (in friendlier, more descriptive copy), so re-rendering
 // title/subtitle here would just duplicate it in different words right
 // next to the image.
+import type { AwardDetail } from '../logic/awardDetails'
+
 export type AwardIconKind =
   | 'music-mind-reader'
   | 'best-taste'
@@ -22,6 +24,9 @@ interface AwardCardProps {
   title: string
   subtitle: string
   playerNames: string[]
+  // The "why" under the winner's name - which songs earned the title and
+  // the number behind it (see awardDetails.ts). One entry per winner.
+  details?: AwardDetail[]
 }
 
 // public/ files are served at the site root - Vite doesn't rewrite these
@@ -36,7 +41,9 @@ const BADGE_IMAGE: Record<AwardIconKind, string> = {
   'overall-winner': '/badges/game-winner-card-v3-corrected.png',
 }
 
-export function AwardCard({ icon, title, playerNames }: AwardCardProps) {
+export function AwardCard({ icon, title, playerNames, details }: AwardCardProps) {
+  const shownDetails = (details ?? []).filter((d) => d.summary || d.rows.length > 0)
+  const showNames = shownDetails.length > 1
   return (
     <div className="flex flex-col items-center gap-4 px-2 py-4 text-center">
       {/* These images have an opaque near-black background outside their own
@@ -48,6 +55,30 @@ export function AwardCard({ icon, title, playerNames }: AwardCardProps) {
         <img src={BADGE_IMAGE[icon]} alt={title} className="block w-full" />
       </div>
       <p className="text-lg font-bold uppercase tracking-wide text-text">{playerNames.join(' & ')}</p>
+      {shownDetails.length > 0 && (
+        <div className="flex w-full max-w-xs flex-col gap-3 text-left">
+          {shownDetails.map((d) => (
+            <div key={d.playerName} className="rounded-xl border border-border bg-surface-muted px-3 py-2.5">
+              {/* With a tie, each winner gets their own block, so name it. */}
+              {showNames && <p className="text-xs font-bold uppercase tracking-wide text-text">{d.playerName}</p>}
+              {d.summary && <p className="text-sm font-semibold text-text-secondary">{d.summary}</p>}
+              {d.rows.length > 0 && (
+                <ul className="mt-1.5 flex flex-col gap-1">
+                  {d.rows.map((row, i) => (
+                    <li key={i} className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="min-w-0 flex-1 truncate text-text" title={row.label}>
+                        {row.label}
+                      </span>
+                      <span className="shrink-0 text-xs text-text-secondary">{row.stat}</span>
+                    </li>
+                  ))}
+                  {d.moreCount > 0 && <li className="text-xs text-text-muted">+{d.moreCount} more</li>}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { AwardDetail } from '../logic/awardDetails'
 import { AwardCard, type AwardIconKind } from './AwardCard'
 import { pauseForWinnerReveal, resumeAfterWinnerReveal } from '../logic/backgroundMusic'
 import { playWinnerCheer } from '../logic/winnerFanfare'
@@ -8,6 +9,7 @@ interface WinnerRevealCardProps {
   title: string
   subtitle: string
   playerNames: string[]
+  details?: AwardDetail[]
   // Called automatically once the whole reveal has played out (see
   // HOLD_AFTER_BURST_MS below) - also wired to a tap anywhere on the card,
   // so someone impatient (or a browser that never fires the burst
@@ -41,7 +43,7 @@ const HOLD_AFTER_BURST_MS = 1500
 // dropped into public/sounds/) starts the instant the spin begins. Wraps
 // AwardCard rather than reimplementing it - same card, just with this
 // choreography around it.
-export function WinnerRevealCard({ icon, title, subtitle, playerNames, onContinue }: WinnerRevealCardProps) {
+export function WinnerRevealCard({ icon, title, subtitle, playerNames, details, onContinue }: WinnerRevealCardProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const sunburstRef = useRef<HTMLDivElement>(null)
   const glowRef = useRef<HTMLDivElement>(null)
@@ -146,7 +148,7 @@ export function WinnerRevealCard({ icon, title, subtitle, playerNames, onContinu
           }}
         />
         <div ref={cardRef} className="relative w-full max-w-md" style={{ transformStyle: 'preserve-3d' }}>
-          <AwardCard icon={icon} title={title} subtitle={subtitle} playerNames={playerNames} />
+          <AwardCard icon={icon} title={title} subtitle={subtitle} playerNames={playerNames} details={details} />
         </div>
       </div>
     </button>

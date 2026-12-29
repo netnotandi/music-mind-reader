@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useIsTouchDevice } from '../logic/useIsTouchDevice'
+import type { AwardDetail } from '../logic/awardDetails'
 import { AwardCard, type AwardIconKind } from './AwardCard'
 import { SwipeCarousel } from './SwipeCarousel'
 
@@ -8,6 +9,7 @@ export interface FinalScoretableCard {
   title: string
   subtitle: string
   playerNames: string[]
+  details?: AwardDetail[]
 }
 
 interface FinalScoretableCardsProps {
