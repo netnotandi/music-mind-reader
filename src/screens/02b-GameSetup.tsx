@@ -77,7 +77,7 @@ export function GameSetup() {
       <h1 className="mb-8 text-2xl font-bold text-text">Game Setup</h1>
 
       <section className="mb-8">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-text-secondary">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">
           Round length
         </h2>
         {isHost && roundsCompleted === 0 ? (
@@ -134,7 +134,7 @@ export function GameSetup() {
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-text-secondary">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">
           Number of rounds
         </h2>
         {isHost && roundsCompleted === 0 ? (
@@ -165,7 +165,7 @@ export function GameSetup() {
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-text-secondary">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">
           Remote play
         </h2>
         {isHost ? (
@@ -201,7 +201,7 @@ export function GameSetup() {
       </section>
 
       <section>
-        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-text-secondary">
+        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-primary">
           Category for this round
         </h2>
 

@@ -296,6 +296,8 @@ Nýjar store-aðgerðir: `startRoundSetup()` (lobby→setup), `backToLobby()` (s
 
 Þar sem eldri kaflar segja „host velur flokk í Lobby" er átt við þennan Game Setup skjá núna.
 
+**Fyrirsagnir á Game Setup í `text-primary` (eftir ábendingu notanda):** „Round length"/„Number of rounds"/„Remote play"/„Category for this round" voru í sama lit (`text-text-secondary`) og textinn undir þeim, svo allt rann saman. Núna í áherslulit þemans (grænn í dökku, fjólublár í ljósu).
+
 **Gestir sjá allt flokkavalið (eftir ábendingu notanda):** áður sáu aðrir en host bara valinn flokk sem lítinn miða (eða „The host is choosing a category…"). Núna fá þeir sama `CategoryPicker` í `readOnly` ham — allar síður, hægt að fletta (örvar/punktar/sveifla) svo þeir geti stungið upp á flokki upphátt, en reitirnir eru ekki smellanlegir (`aria-disabled`, engin `onClick`) og enginn 🎲 Random takki. Fyrirsögnin segir „{host} is picking the category. Tell them which one you want!". **Val host er vísvitandi EKKI sýnt gestum** (ekkert hak/litur, engin síðuelting) — hópurinn velur saman upphátt, svo gestir vita alltaf hvað varð fyrir valinu (staðfest af notanda; fyrsta útgáfan sýndi valið og elti síðuna, tekið út). Staðfest með Playwright (host + gestur).
 
 ### Staða — útfært (🎲 Random takki á flokkavalinu)
