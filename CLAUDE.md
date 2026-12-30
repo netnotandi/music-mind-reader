@@ -884,3 +884,11 @@ Eftir ábendingu notanda: „ef ég fæ Musical Criminal vil ég vita fyrir hva�
 - Þekkt (bara í sjálfvirkum prófum): ef næsta umferð er hafin örfáum millisekúndum eftir að lobby opnast getur seint `finalizeRoundIfReady` frá öðru tæki núllstillt `selectedCategoryIds`/`songOrder` aftur. Ekki raunhæft fyrir fólk.
 
 **„Short" endurnefnt „When Ready" (eftir ábendingu notanda):** `'auto'`-hamurinn þarf ekki að vera stuttur — ef fólk bíður með að svara getur allt lagið klárast — svo „Short" var villandi. UI-merkimiðinn í `02b-GameSetup.tsx` er núna „When Ready" (geymda gildið `'auto'` óbreytt, engin gagnabreyting). „Rating" var íhugað en hafnað, af því einkunn er gefin í öllum þremur hömunum.
+
+## Uppsetjanlegt vefapp — PWA (viðbót við CLAUDE.md)
+Eftir spurningu notanda um að gera MMR að appi: fyrsta skrefið er PWA (ókeypis, engin app-búð), ekki App Store/Google Play (Capacitor o.fl. — mögulegt seinna, sami kóði nýtist).
+- `public/manifest.webmanifest` (nafn „Music Mind Reader", `short_name` „MMR", `display: standalone`, `start_url`/`scope` `/`, bakgrunns-/þemalitur `#010127` = `--mmr-bg` í dökku þema) + tengingar í `index.html` (`manifest`, `apple-touch-icon`, `theme-color`, `apple-mobile-web-app-*`).
+- Tákn í `public/icons/` (192, 512, maskable 512 með merkið innan öryggissvæðisins, 180 apple-touch) — búin til úr `src/assets/logo.png` (700px) á `#010127` bakgrunni; `favicon.png` er bara 192px, of lítið.
+- **ENGINN service worker, af ásettu ráði**: ekkert er cache-að offline, svo nýtt deploy nær til allra strax eins og áður (service worker sem cache-ar gamla útgáfu væri versti mögulegi böggur í samkvæmisleik). Chrome krefst hans ekki lengur til að leyfa uppsetningu — staðfest með `Page.getInstallabilityErrors` (engar villur).
+- Vafri og „app" virka hlið við hlið — sama síða, sama herbergi; QR-kóðinn opnar áfram vafrann.
+- Þekkt/óprófað á alvöru tækjum: á iPhone hefur heimaskjás-appið SÉRSTAKA geymslu frá Safari (innskráning/`mmr_session` fylgir ekki á milli), og `signInWithPopup` (Google) getur verið ótraust í iOS standalone-ham — tölvupóstur+lykilorð ætti að virka.
